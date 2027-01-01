@@ -1,7 +1,7 @@
-import { xai } from "@ai-sdk/xai";
-import { generateText, Output } from "ai";
+import Anthropic from "@anthropic-ai/sdk";
+import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
-import { buildEstimate, grokReplySchema, MAX_TRANSCRIPT, type EstimateReply } from "@/lib/estimate";
+import { aiReplySchema, buildEstimate, MAX_TRANSCRIPT, type EstimateReply } from "@/lib/estimate";
 
 export const maxDuration = 60;
 
@@ -45,35 +45,41 @@ Reply rules:
 - followUps: ask only about missing details that change the scope or price, such as measurements, material grade, fixture counts or who supplies materials. At most 3, most important first. Do not repeat a question the user already answered or declined. Use an empty list when nothing important is missing.
 - notes are printed for the customer. Keep them to scope, exclusions and assumptions. Never put questions or internal remarks there.`;
 
-// A direct xAI key wins. Without one, the plain string routes through Vercel AI Gateway.
-const model = () => (process.env.XAI_API_KEY ? xai("grok-4.7") : "spacexai/grok-4.7");
-
-const hasCredentials = () =>
-  Boolean(process.env.XAI_API_KEY || process.env.AI_GATEWAY_API_KEY || process.env.VERCEL);
-
 const fail = (error: string, status: number) => Response.json({ error }, { status });
 
 export async function POST(request: Request) {
   const parsed = requestSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return fail("That message could not be read. Try a shorter one.", 400);
-  if (!hasCredentials()) {
-    return fail("Grok is not connected yet. Add XAI_API_KEY to .env.local and restart.", 503);
+  if (!process.env.ANTHROPIC_API_KEY) {
+    return fail("Claude is not connected yet. Add ANTHROPIC_API_KEY, then restart or redeploy.", 503);
   }
 
   const { transcript, history, estimate } = parsed.data;
   try {
-    const { output } = await generateText({
-      model: model(),
-      instructions: SYSTEM,
-      output: Output.object({ schema: grokReplySchema }),
-      providerOptions: { xai: { reasoningEffort: "low" } },
-      abortSignal: AbortSignal.timeout(55_000),
-      prompt: [
-        `Current estimate:\n${JSON.stringify(estimate)}`,
-        `Recent conversation:\n${history.map((m) => `${m.role}: ${m.text}`).join("\n") || "(none)"}`,
-        `New transcript:\n${transcript}`,
-      ].join("\n\n"),
+    const client = new Anthropic({ timeout: 55_000, maxRetries: 0 });
+    const response = await client.beta.messages.parse({
+      model: "claude-opus-5-6",
+      max_tokens: 16000,
+      system: SYSTEM,
+      output_config: { effort: "low", format: betaZodOutputFormat(aiReplySchema) },
+      // If a safety check declines a request by mistake, another Claude model answers it.
+      betas: ["server-side-fallback-2026-07-01"],
+      fallbacks: "default",
+      messages: [
+        {
+          role: "user",
+          content: [
+            `Current estimate:\n${JSON.stringify(estimate)}`,
+            `Recent conversation:\n${history.map((m) => `${m.role}: ${m.text}`).join("\n") || "(none)"}`,
+            `New transcript:\n${transcript}`,
+          ].join("\n\n"),
+        },
+      ],
     });
+    const output = response.parsed_output;
+    if (response.stop_reason !== "end_turn" || !output) {
+      throw new Error(`No usable output: ${response.stop_reason}`);
+    }
     const reply: EstimateReply = {
       message: output.message,
       followUps: output.followUps.slice(0, 3),
@@ -81,7 +87,7 @@ export async function POST(request: Request) {
     };
     return Response.json(reply);
   } catch (error) {
-    console.error("Grok request failed:", error);
-    return fail("Grok did not answer. Your words are still in the box, so tap Send to try again.", 502);
+    console.error("Claude request failed:", error);
+    return fail("Claude did not answer. Your words are still in the box, so tap Send to try again.", 502);
   }
 }

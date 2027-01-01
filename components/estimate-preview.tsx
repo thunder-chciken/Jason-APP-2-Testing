@@ -109,7 +109,7 @@ export function EstimatePreview({ estimate, onClose }: { estimate: Estimate; onC
           </dl>
           {guesses > 0 && (
             <p className="mt-2 text-base">
-              Grok suggested {guesses === 1 ? "1 price" : `${guesses} prices`}. Check{" "}
+              The AI suggested {guesses === 1 ? "1 price" : `${guesses} prices`}. Check{" "}
               {guesses === 1 ? "it" : "them"} before you send this to a customer.
             </p>
           )}

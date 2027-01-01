@@ -8,7 +8,7 @@ export type LineItem = {
   unit: string;
   unitPrice: number;
   total: number;
-  /** True when Grok suggested the price and the user never stated one. */
+  /** True when the AI suggested the price and the user never stated one. */
   priceIsGuess: boolean;
   notes?: string;
 };
@@ -46,8 +46,8 @@ export const emptyEstimate: Estimate = {
   total: 0,
 };
 
-/** What Grok returns. It never does the math: totals are computed below. */
-export const grokReplySchema = z.object({
+/** What the AI returns. It never does the math: totals are computed below. */
+export const aiReplySchema = z.object({
   message: z.string().describe("One or two short sentences confirming what changed."),
   followUps: z.array(z.string()).describe("0 to 3 short questions about missing details."),
   projectName: z.string(),
@@ -69,11 +69,11 @@ export const grokReplySchema = z.object({
   ),
 });
 
-export type GrokReply = z.infer<typeof grokReplySchema>;
+export type AiReply = z.infer<typeof aiReplySchema>;
 
 const cents = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 
-export function buildEstimate(reply: GrokReply): Estimate {
+export function buildEstimate(reply: AiReply): Estimate {
   const used = new Set<string>();
   const items = reply.items.map((item): LineItem => {
     const id = item.id && !used.has(item.id) ? item.id : crypto.randomUUID().slice(0, 8);
