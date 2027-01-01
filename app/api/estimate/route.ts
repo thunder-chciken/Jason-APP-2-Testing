@@ -1,6 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
+import { isLoggedIn } from "@/lib/auth";
 import { aiReplySchema, buildEstimate, MAX_TRANSCRIPT, type EstimateReply } from "@/lib/estimate";
 
 export const maxDuration = 60;
@@ -48,6 +49,9 @@ Reply rules:
 const fail = (error: string, status: number) => Response.json({ error }, { status });
 
 export async function POST(request: Request) {
+  if (!(await isLoggedIn())) {
+    return fail("You are logged out. Your words are still in the box. Open the app in a new tab, enter the passcode, then tap Send here.", 401);
+  }
   const parsed = requestSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return fail("That message could not be read. Try a shorter one.", 400);
   if (!process.env.ANTHROPIC_API_KEY) {
