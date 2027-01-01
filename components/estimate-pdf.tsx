@@ -1,5 +1,8 @@
-import { Document, Page, pdf, StyleSheet, Text, View } from "@react-pdf/renderer";
+import { Document, Font, Page, pdf, StyleSheet, Text, View } from "@react-pdf/renderer";
 import { groupByCategory, money, percent, type Estimate } from "@/lib/estimate";
+
+// Keep words whole. The default splits them, e.g. "van-ity".
+Font.registerHyphenationCallback((word) => [word]);
 
 const s = StyleSheet.create({
   page: { padding: 48, paddingBottom: 64, fontFamily: "Helvetica", fontSize: 10.5, color: "#17201c", lineHeight: 1.4 },
@@ -17,7 +20,7 @@ const s = StyleSheet.create({
   totalRow: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 3 },
   grand: { borderTopWidth: 2, borderColor: "#17201c", marginTop: 4, paddingTop: 7, fontFamily: "Helvetica-Bold", fontSize: 14 },
   notes: { marginTop: 24 },
-  footer: { position: "absolute", bottom: 30, left: 48, right: 48, fontSize: 9, color: "#4d5a54", textAlign: "center" },
+  footer: { position: "absolute", bottom: 30, left: 48, width: 516, lineHeight: 1.4, fontSize: 9, color: "#4d5a54", textAlign: "center" },
 });
 
 function EstimateDocument({ estimate }: { estimate: Estimate }) {
@@ -37,7 +40,7 @@ function EstimateDocument({ estimate }: { estimate: Estimate }) {
           </View>
         </View>
 
-        <View style={[s.row, s.bold]} fixed>
+        <View style={[s.row, s.bold]}>
           <Text style={s.description}>Description</Text>
           <Text style={s.quantity}>Quantity</Text>
           <Text style={s.price}>Price</Text>
