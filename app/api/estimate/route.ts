@@ -58,7 +58,7 @@ export async function POST(request: Request) {
   try {
     const client = new Anthropic({ timeout: 55_000, maxRetries: 0 });
     const response = await client.beta.messages.parse({
-      model: "claude-opus-5-6",
+      model: "claude-opus-5-5",
       max_tokens: 16000,
       system: SYSTEM,
       output_config: { effort: "low", format: betaZodOutputFormat(aiReplySchema) },
